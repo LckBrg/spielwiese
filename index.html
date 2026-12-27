@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#fff8e9">
+  <meta name="description" content="Eine kleine Papierwelt zum Malen, Entdecken und Spielen. Alles bleibt auf diesem Gerät.">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="symbole/icon-192.png">
+  <link rel="apple-touch-icon" href="symbole/icon-180.png">
+  <link rel="stylesheet" href="stil.css">
+  <title>Meine Spielwiese</title>
+</head>
+<body>
+  <main id="app" aria-live="off">
+    <div id="screen" class="bildschirm" aria-label="Spielbereich">
+      <p class="ladehinweis">Die Spielwiese wird vorbereitet …</p>
+    </div>
+    <div id="selbsttest-ergebnis" class="selbsttest-ergebnis" hidden aria-live="polite"></div>
+  </main>
+  <script>
+    // Bricht beim ersten Laden die Verbindung ab, versucht es die App selbst noch einmal.
+    function nochmalLaden() {
+      const n = Number(sessionStorage.getItem('ladeversuch') || 0);
+      if (n < 5) { sessionStorage.setItem('ladeversuch', n + 1); setTimeout(() => location.reload(), 800 * (n + 1)); }
+      else { sessionStorage.removeItem('ladeversuch'); document.querySelector('.ladehinweis').textContent = 'Keine Verbindung. Bitte später noch einmal öffnen.'; }
+    }
+  </script>
+  <script type="module" src="js/app.js" onerror="nochmalLaden()"></script>
+</body>
+</html>

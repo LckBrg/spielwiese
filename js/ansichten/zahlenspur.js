@@ -1,0 +1,59 @@
+import { spurWeiter } from '../kern.js';
+import { stil, el, bildknopf, ICON, leinwand, kreis, oval, kasten, linie, animieren, statisch } from '../spiele/buehne.js';
+import { ZAHL } from './malen.js';
+import { ROH, motivNachId } from '../motive-alle.js';
+import { motivBild } from '../ui.js';
+import { glatt, lautrein } from '../spiele/bilder.js';
+const ABC = {"A":["M50 10L20 90","M50 10L80 90","M31 62L69 62"],"B":["M28 10L28 90","M28 10C82 8 82 48 30 48","M30 48C92 48 92 92 28 90"],"C":["M76 24C54 -2 20 14 20 50C20 86 54 102 76 76"],"D":["M28 10L28 90","M28 10C96 10 96 90 28 90"],"E":["M28 10L28 90","M28 10L74 10","M28 50L66 50","M28 90L74 90"],"F":["M30 10L30 90","M30 10L76 10","M30 48L68 48"],"G":["M76 24C54 -2 20 14 20 50C20 98 80 98 78 56L54 56"],"H":["M24 10L24 90","M76 10L76 90","M24 50L76 50"],"I":["M50 10L50 90"],"J":["M64 10L64 66C64 96 28 96 26 70"],"K":["M28 10L28 90","M74 10L30 52","M42 42L76 90"],"L":["M32 10L32 90L76 90"],"M":["M20 90L20 10L50 60L80 10L80 90"],"N":["M24 90L24 10L76 90L76 10"],"O":["M50 10C12 10 12 90 50 90C88 90 88 10 50 10"],"P":["M30 10L30 90","M30 10C88 8 88 54 32 54"],"Q":["M50 10C12 10 12 88 50 88C88 88 88 10 50 10","M58 66L82 94"],"R":["M28 10L28 90","M28 10C86 8 86 52 30 52","M44 52L78 90"],"S":["M74 22C54 0 22 12 28 34C34 54 74 46 75 70C76 96 36 98 22 76"],"T":["M20 10L80 10","M50 10L50 90"],"U":["M24 10L24 60C24 100 76 100 76 60L76 10"],"V":["M20 10L50 90L80 10"],"W":["M12 10L30 90L50 34L70 90L88 10"],"X":["M22 10L78 90","M78 10L22 90"],"Y":["M22 10L50 50","M78 10L50 50L50 90"],"Z":["M22 10L78 10L22 90L78 90"]};
+// Ziffern als Straßen in einem 100er-Feld; mehrere Striche werden nacheinander gefahren.
+const WEG = [
+  ['M50 10C18 10 18 90 50 90C82 90 82 10 50 10'], ['M30 32L54 10L54 90'], ['M25 32C25 4 76 4 75 33C74 54 42 70 25 90L78 90'], ['M26 19C44 3 76 10 73 30C71 45 56 48 44 48C62 48 79 54 76 71C72 94 38 95 24 80'],
+  ['M58 10L20 64L82 64', 'M62 40L62 92'], ['M72 10L35 10L30 46C46 35 77 40 76 66C75 92 40 96 25 81'], ['M66 10C40 22 25 45 25 66C25 97 76 97 75 66C74 40 36 40 26 62'], ['M23 10L77 10L42 90'],
+  ['M72 25C68 4 30 5 29 28C28 50 76 46 76 70C76 96 24 96 24 70C24 48 70 50 72 25'], ['M74 34C73 4 26 4 26 34C26 60 68 60 74 34L73 52C71 74 62 84 46 91'],
+];
+const PLATZ = [[30, 36], [66, 30], [48, 50], [22, 58], [76, 54], [40, 22], [58, 66], [36, 70], [80, 38]];
+function punkte(d) { const p = document.createElementNS('http://www.w3.org/2000/svg', 'path'); p.setAttribute('d', d); const l = p.getTotalLength(), n = Math.ceil(l / 1.5); return Array.from({ length: n + 1 }, (_, i) => { const q = p.getPointAtLength(l * i / n); return [q.x, q.y]; }); }
+
+export async function start(wurzel, api) {
+  const abc = api.option === 'abc'; await api.setRouteOption(null); const WEGE = abc ? ABC : WEG, TASTEN = abc ? Object.keys(ABC) : [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]; let belohnung = null; const zeichen = k => abc ? k : ZAHL[k];
+  stil(); wurzel.replaceChildren(); const ab = new AbortController(), O = { signal: ab.signal }; let zahl = 1, striche = [], s = 0, i = 0, zieht = null, phase = 'spur', gezaehlt = new Set(), tot = false, hupf = -9999, letzterTon = 0, uhr = 0;
+  const spiel = el('section', 'sb-spiel sb-gras', wurzel); spiel.dataset.screen = 'zahlenspur'; const raum = el('div', 'sb-raum', spiel), lw = leinwand(raum), g = lw.g; lw.c.setAttribute('aria-label', 'Fahre die Zahl mit dem Auto nach');
+  const leiste = el('nav', 'sb-leiste', raum), reihe = el('div', 'sb-werk', leiste); leiste.setAttribute('aria-label', 'Zahlen'); const oben = el('div', 'sb-oben', spiel);
+  bildknopf(oben, abc ? 'Zurück zur Lernwelt' : 'Zur Spielwiese', ICON.zurueck, 'sb-rot').addEventListener('click', () => abc ? api.route('lernen', '') : api.route('wiese'), O);
+  const weiter = bildknopf(raum, abc ? 'Nächster Buchstabe' : 'Nächste Zahl', ICON.los, 'sb-gruen sb-weiter sb-unten'); weiter.hidden = true; weiter.addEventListener('click', () => lade(TASTEN[(TASTEN.indexOf(zahl) + 1) % TASTEN.length]), O);
+  for (const k of TASTEN) { const b = el('button', 'sb-knopf sb-ziffer', reihe, String(k)); b.type = 'button'; b.dataset.zahl = k; b.addEventListener('click', () => { api.ton('tipp'); lade(k); }, O); }
+  const mass = () => { const q = Math.min(lw.w - 40, lw.h - 30); return { q: q / 100, x: (lw.w - q) / 2, y: (lw.h - q) / 2 }; };
+  function lade(k) { clearTimeout(uhr); zahl = k; striche = WEGE[k].map(punkte); s = i = 0; zieht = null; phase = 'spur'; gezaehlt = new Set(); weiter.hidden = true; for (const b of reihe.children) b.setAttribute('aria-pressed', String(b.dataset.zahl === String(k))); if (abc) reihe.querySelector('[aria-pressed=true]')?.scrollIntoView({ block: 'nearest', inline: 'center' }); api.sprich(`Das ist ${abc ? 'das' : 'die'} ${zeichen(k)}. Zieh das Auto die Straße entlang!`); }
+  function zaehlen() {
+    if (abc) { const L = ROH.filter(r => r[1][0] === zahl && lautrein(r[1])); const r = L[Math.floor(Math.random() * L.length)]; phase = 'bild'; belohnung = r ? { name: r[1], c: glatt(motivNachId(`g-${r[0]}-24`), 320) || motivBild(motivNachId(`g-${r[0]}-24`)) } : null; api.sprich(r ? `${zahl} wie ${r[1]}!` : `Super, das ist ein ${zahl}!`); hupf = performance.now(); weiter.hidden = false; return; }
+    phase = 'zaehlen'; if (!zahl) { api.sprich('Null! Kein einziger Apfel hängt am Baum.'); return ende(); } api.sprich(`Super! Pflück ${zahl === 1 ? 'einen Apfel' : ZAHL[zahl] + ' Äpfel'}!`); }
+  function ende() { void api.bildGemalt().catch(f => console.error(f)); phase = 'fertig'; hupf = performance.now(); weiter.hidden = false; api.ton('jubel'); }
+  const p100 = e => { const p = lw.punkt(e), m = mass(); return [(p.x - m.x) / m.q, (p.y - m.y) / m.q]; };
+  lw.c.addEventListener('pointerdown', e => { e.preventDefault(); const p = p100(e); try { lw.c.setPointerCapture(e.pointerId); } catch { /* Selbsttest */ }
+    if (phase === 'spur') { const a = striche[s][i]; if (Math.hypot(p[0] - a[0], p[1] - a[1]) < 17) { zieht = e.pointerId; api.ton('motor'); } else { hupf = performance.now(); api.sprich('Hier ist das Auto!'); } }
+    else if (phase === 'zaehlen') { const k = PLATZ.slice(0, zahl).findIndex(([x, y], n) => !gezaehlt.has(n) && Math.hypot(p[0] - x, p[1] - y) < 11); if (k >= 0) { gezaehlt.add(k); api.note(60 + [0, 2, 4, 5, 7, 9, 11, 12, 14][gezaehlt.size - 1], 0.25); if (gezaehlt.size === zahl) { api.sprich(`${ZAHL[zahl]}! ${zahl === 1 ? 'Ein Apfel' : ZAHL[zahl] + ' Äpfel'}. Toll gezählt!`); ende(); } else api.sprich(ZAHL[gezaehlt.size]); } } }, O);
+  lw.c.addEventListener('pointermove', e => { if (zieht !== e.pointerId) return; const neu = spurWeiter(striche[s], i, p100(e), 13); if (neu === i) return; i = neu; const t = performance.now(); if (t - letzterTon > 130) { letzterTon = t; api.note(55 + Math.round(i / striche[s].length * 12), 0.1); }
+    if (i >= striche[s].length - 2) { zieht = null; if (s < striche.length - 1) { s++; i = 0; api.ton('klack'); api.sprich('Und noch ein Strich!'); } else { i = striche[s].length - 1; phase = 'geschafft'; hupf = t; api.ton('jubel'); api.sprich(`${zeichen(zahl)}!`); uhr = setTimeout(() => { if (!tot && phase === 'geschafft') zaehlen(); }, 1300); } } }, O);
+  for (const n of ['pointerup', 'pointercancel']) lw.c.addEventListener(n, e => { if (zieht === e.pointerId) zieht = null; }, O);
+  function auto(x, y, w, k) { g.save(); g.translate(x, y); g.rotate(w); g.scale(k, k); kasten(g, -6.5, -5, 13, 10, 3, '#00000026'); for (const [a, b] of [[-5, -5.4], [3, -5.4], [-5, 3.6], [3, 3.6]]) kasten(g, a, b, 3, 1.8, 0.8, '#26323a'); kasten(g, -7, -4.6, 14, 9.2, 3, '#ff5a45'); kasten(g, -3.5, -3.6, 7, 7.2, 2, '#c93a2c'); kasten(g, 1.6, -3.2, 2.2, 6.4, 0.8, '#bfeaf8'); kreis(g, 6, -2.8, 0.9, '#ffe48a'); kreis(g, 6, 2.8, 0.9, '#ffe48a'); g.restore(); }
+  const hintergrund = {};
+  function bild(t) {
+    if (tot || !lw.w) return; const m = mass(); statisch(g, lw.w, lw.h, hintergrund, (q, w, h) => { q.fillStyle = '#8fd46b'; q.fillRect(0, 0, w, h); for (let k = 0; k < 46; k++) oval(q, (k * 173) % w, (k * 97) % h, 24 + k % 3 * 9, 11, '#9bdc78'); });
+    g.save(); g.translate(m.x, m.y); g.scale(m.q, m.q); const seit = t - hupf, h = seit < 900 && !api.reduziert ? Math.abs(Math.sin(seit / 110)) * (1 - seit / 900) * 4 : 0;
+    if (phase === 'spur' || phase === 'geschafft') {
+      const d = 1.6; for (const l of striche) linie(g, l, '#f3e3b8', 21); for (const l of striche) linie(g, l, '#66727d', 17); striche.forEach((l, n) => { const bis = n < s ? l.length - 1 : n === s ? i : 0; if (bis) linie(g, l.slice(0, bis + 1), '#ffd23e', 13); }); g.setLineDash([3, 3]); for (const l of striche) linie(g, l, '#ffffffcc', 0.8); g.setLineDash([]);
+      if (phase === 'spur') { const l = striche[s], z = l.at(-1); g.save(); g.translate(z[0], z[1]); for (let a = 0; a < 4; a++) for (let b = 0; b < 4; b++) kasten(g, -5 + a * 2.5, -5 + b * 2.5, 2.5, 2.5, 0, (a + b) % 2 ? '#fff' : '#26323a'); g.restore(); for (let k = 1; k < 4; k++) { const q = l[Math.min(l.length - 1, i + 5 + k * 5)], r = l[Math.min(l.length - 1, i + 6 + k * 5)]; if (q === r) break; g.save(); g.translate(q[0], q[1]); g.rotate(Math.atan2(r[1] - q[1], r[0] - q[0])); g.globalAlpha = 0.35 + 0.6 * Math.max(0, Math.sin(t / 220 - k)); g.fillStyle = '#fff'; g.beginPath(); g.moveTo(-d, -3); g.lineTo(2.4, 0); g.lineTo(-d, 3); g.fill(); g.restore(); } }
+      const l = striche[s], a = l[i], b = l[Math.min(l.length - 1, i + 2)], c = l[Math.max(0, i - 2)], v = b === a ? [a[0] - c[0], a[1] - c[1]] : [b[0] - a[0], b[1] - a[1]]; if (phase === 'spur' && !zieht && !api.reduziert) { g.strokeStyle = '#ffffffaa'; g.lineWidth = 1.2; g.beginPath(); g.arc(a[0], a[1], 9 + (t / 90) % 6, 0, 7); g.stroke(); } auto(a[0], a[1] - h, Math.atan2(v[1], v[0]), 1.15);
+    } else if (phase === 'bild') {
+      kasten(g, 8, 6, 84, 84, 12, '#fff'); if (belohnung) { g.drawImage(belohnung.c, 22, 14 - h, 56, 56); } g.fillStyle = '#ff6b52'; g.font = `900 ${belohnung && belohnung.name.length > 11 ? 8 : 11}px ui-rounded, system-ui`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(belohnung?.name || zahl, 50, 80);
+    } else {
+      kasten(g, 44, 70, 12, 26, 3, '#8a5a3b'); oval(g, 50, 96, 26, 3, '#6fbb4d'); for (const [x, y, r] of [[50, 44, 32], [24, 50, 20], [76, 50, 20], [36, 24, 18], [64, 24, 18], [50, 66, 20]]) kreis(g, x, y, r, '#3f9a56'); for (const [x, y, r] of [[38, 30, 12], [66, 40, 10], [26, 46, 8]]) kreis(g, x, y, r, '#4eab64');
+      PLATZ.slice(0, zahl).forEach(([x, y], n) => { if (gezaehlt.has(n)) return; const q = api.reduziert ? 0 : Math.sin(t / 300 + n) * 0.6; kreis(g, x, y + q, 6.4, '#e8323c'); oval(g, x - 2.2, y - 2 + q, 1.6, 2.2, '#ff8f8f', 0.5); linie(g, [[x, y - 5 + q], [x + 1, y - 9 + q]], '#6b4326', 1.2); oval(g, x + 3.4, y - 8 + q, 2.8, 1.4, '#a8dc6a', -0.4); });
+      [...gezaehlt].forEach((_, n) => { const x = 50 + (n - (zahl - 1) / 2) * 10.4; kreis(g, x, 91 - (phase === 'fertig' ? h : 0), 5, '#e8323c'); g.fillStyle = '#fff'; g.font = '900 6px system-ui'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(n + 1, x, 91.4 - (phase === 'fertig' ? h : 0)); });
+      g.font = '900 26px ui-rounded, system-ui'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 5; g.lineJoin = 'round'; g.strokeStyle = '#fff'; const x = lw.w > lw.h * 1.35 ? 116 : 90, y = lw.w > lw.h * 1.35 ? 48 : 12; g.strokeText(zahl, x, y - h); g.fillStyle = '#ff6b52'; g.fillText(zahl, x, y - h);
+    }
+    g.restore();
+  }
+  lw.c.spurPunkt = f => { const r = lw.c.getBoundingClientRect(), m = mass(), l = striche[s], p = l[Math.min(l.length - 1, Math.round(f * (l.length - 1)))]; return [r.left + m.x + p[0] * m.q, r.top + m.y + p[1] * m.q]; };
+  lade(TASTEN[abc ? 0 : 1]); if (abc) spiel.classList.add('sb-abc'); const stopp = animieren(bild, api.signal); return () => { tot = true; clearTimeout(uhr); ab.abort(); stopp(); lw.ende(); spiel.remove(); };
+}

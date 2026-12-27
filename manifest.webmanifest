@@ -1,0 +1,17 @@
+{
+  "id": ".",
+  "name": "Meine Spielwiese",
+  "short_name": "Spielwiese",
+  "description": "Malen und Spielen mit eigenen Bildern. Alles bleibt auf diesem Gerät.",
+  "lang": "de-AT",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#fff8e9",
+  "theme_color": "#fff8e9",
+  "icons": [
+    { "src": "symbole/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "symbole/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

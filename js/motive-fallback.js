@@ -1,0 +1,5 @@
+export const MOTIVE = [
+  { id: 'fisch', name: 'Fisch', art: 'schwimmt', frage: 'Wohin schwimmt dein Fisch?', pal: [{ hex: '#54c6db', name: 'Türkis' }, { hex: '#ff7b55', name: 'Koralle' }, { hex: '#ffd23e', name: 'Gelb' }, { hex: '#234957', name: 'Dunkelblau' }], rows: ['........', '..111...', '.11111..', '1112111.', '11121111', '.11111..', '..111...', '........'] },
+  { id: 'auto', name: 'Auto', art: 'faehrt', frage: 'Wohin fährt dein Auto?', pal: [{ hex: '#b7df8b', name: 'Grün' }, { hex: '#e84e3e', name: 'Rot' }, { hex: '#68c8ed', name: 'Blau' }, { hex: '#26323a', name: 'Dunkel' }, { hex: '#ffd23e', name: 'Gelb' }], rows: ['........', '........', '..2222..', '.233332.', '22222222', '54455445', '.44..44.', '........'] },
+  { id: 'vogel', name: 'Vogel', art: 'fliegt', frage: 'Wohin fliegt dein Vogel?', pal: [{ hex: '#ffd23e', name: 'Gelb' }, { hex: '#d95383', name: 'Rosa' }, { hex: '#6d7dc5', name: 'Blau' }, { hex: '#f5f0dc', name: 'Creme' }], rows: ['........', '...11...', '..1111..', '.111211.', '11112111', '.111111.', '..1..1..', '........'] },
+];
